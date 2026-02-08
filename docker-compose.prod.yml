@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pip-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pip_prod
+      POSTGRES_USER: pip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pip -d pip_prod"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  next-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pip-next-app-prod
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://pip:${POSTGRES_PASSWORD}@postgres:5432/pip_prod?schema=public
+    env_file:
+      - .env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  nginx:
+    image: nginx:alpine
+    container_name: pip-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - next-app
+
+volumes:
+  pgdata_prod:

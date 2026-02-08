@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                   String    @id @default(uuid())
+  email                String    @unique
+  passwordHash         String
+  emailVerified        Boolean   @default(false)
+  verifyToken          String?
+  verifyTokenExpiry    DateTime?
+  tokenVersion         Int       @default(0)
+  pushEnabled          Boolean   @default(true)
+  arxivCategories      String[]
+  keywords             String[]
+  timezone             String    @default("Asia/Shanghai")
+  consecutiveNoNewDays Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  searchHistories SearchHistory[]
+  pushedPapers    PushedPaper[]
+}
+
+model Paper {
+  id          String   @id @default(uuid())
+  arxivId     String   @unique
+  title       String
+  abstract    String
+  authors     String[]
+  publishedAt DateTime
+  pdfUrl      String
+  createdAt   DateTime @default(now())
+
+  analyses Analysis[]
+  pushedTo PushedPaper[]
+}
+
+model Analysis {
+  id        String   @id @default(uuid())
+  paperId   String
+  paper     Paper    @relation(fields: [paperId], references: [id])
+  mode      String   @default("overview")
+  content   String
+  cost      Float
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@unique([paperId, mode])
+}
+
+model PushedPaper {
+  id       String   @id @default(uuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id])
+  paperId  String
+  paper    Paper    @relation(fields: [paperId], references: [id])
+  pushedAt DateTime @default(now())
+
+  @@unique([userId, paperId])
+  @@index([userId])
+}
+
+model SearchHistory {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  query     String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model SearchCache {
+  id          String   @id @default(uuid())
+  queryHash   String   @unique
+  resultsJson String
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+}
+
+model DailyLlmCost {
+  id        String   @id @default(uuid())
+  date      DateTime @db.Date
+  totalCost Float    @default(0)
+  callCount Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([date])
+}
+
+model CronExecutionLog {
+  id             String    @id @default(uuid())
+  date           DateTime  @db.Date
+  taskType       String
+  attempt        Int       @default(1)
+  status         String
+  usersProcessed Int       @default(0)
+  emailsFailed   Int       @default(0)
+  startedAt      DateTime
+  finishedAt     DateTime?
+  errorLog       String?
+
+  @@index([date, taskType])
+}
